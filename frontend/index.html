@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OTPShare — File & Text Sharing</title>
+  <meta name="description" content="Share files or text messages with a one-time passcode. Transfers expire after 10 minutes." />
+  <meta name="theme-color" content="#f8fafc" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 dark:bg-blue-500 text-white flex items-center justify-center font-semibold text-lg shadow-sm">O</div>
+        <div>
+          <h1 class="text-xl font-bold leading-none">OTPShare</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Simple file & text sharing</p>
+        </div>
+      </div>
+      <button id="themeToggle" aria-label="Switch to dark theme" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        🌙 Dark
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 flex-1 w-full">
+    <div class="text-center mb-10 sm:mb-12">
+      <p class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium tracking-wide text-slate-600 dark:text-slate-300 mb-5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        NO ACCOUNT. NO CLUTTER.
+      </p>
+      <h2 class="text-4xl sm:text-5xl font-semibold tracking-tight">A simpler way to<br class="sm:hidden" /> share anything.</h2>
+      <p class="text-slate-600 dark:text-slate-400 mt-4 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
+        Share files or text with a six-digit code. Transfers expire after 10 minutes or when the sender-set download limit is reached.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+
+      <!-- BOX 1: SEND FILES -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold tracking-widest text-slate-400">01</span>
+            <h3 class="text-lg font-semibold">Send files</h3>
+          </div>
+          <button id="clearFilesBtn" class="hidden text-xs text-red-500 hover:underline">Clear all</button>
+        </div>
+
+        <!-- Drop Zone -->
+        <label id="dropZone" for="fileInput" class="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center cursor-pointer hover:border-slate-500 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex flex-col items-center justify-center min-h-[150px]">
+          <input id="fileInput" type="file" multiple class="hidden" />
+          <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl mb-3">↑</div>
+          <p class="font-medium text-sm">Choose files or drop them here</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Multiple files supported · 50 MB total</p>
+        </label>
+
+        <!-- Selected Files List -->
+        <div id="fileListContainer" class="hidden mt-3 space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        <p id="totalSizeBadge" class="hidden mt-2 text-xs text-slate-500 dark:text-slate-400 text-right"></p>
+
+        <div class="mt-4">
+          <label for="fileMaxDownloads" class="block text-sm font-medium mb-2">Maximum downloads</label>
+          <div class="flex items-center gap-3">
+            <input id="fileMaxDownloads" type="number" min="1" step="1" value="1"
+              class="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400" />
+            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+              <input id="fileUnlimitedDownloads" type="checkbox" class="rounded" />
+              Unlimited until expiry
+            </label>
+          </div>
+        </div>
+
+        <button id="uploadBtn" disabled class="mt-4 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-700 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:cursor-not-allowed text-white font-semibold transition">
+          Upload & Generate OTP
+        </button>
+
+        <p id="uploadError" class="hidden mt-3 text-sm text-red-600 dark:text-red-400 text-center"></p>
+
+        <!-- OTP + QR Result -->
+        <div id="uploadResult" class="hidden mt-5 pt-5 border-t border-slate-200 dark:border-slate-800 text-center">
+          <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Your 6-Digit OTP</p>
+          <div id="otpDisplay" class="text-4xl font-mono font-bold tracking-[0.25em] text-blue-600 dark:text-blue-400 my-2 select-all">------</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+            Expires in <span id="countdownTimer" class="font-semibold text-slate-700 dark:text-slate-200">10:00</span> • <span id="fileLimitSummary">1 download allowed</span>
+          </p>
+          <div class="flex flex-col items-center gap-2">
+            <div id="qrcode" class="bg-white p-3 rounded-xl shadow-sm inline-block"></div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Scan with phone camera for instant download</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOX 2: SHARE TEXT -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="text-xs font-semibold tracking-widest text-slate-400">02</span>
+          <h3 class="text-lg font-semibold">Send a text message</h3>
+        </div>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
+          Write a message, share the OTP, and the recipient can read it here.
+        </p>
+        <textarea id="textInput" rows="7" placeholder="Write your message here..."
+          class="w-full flex-1 min-h-40 resize-y rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"></textarea>
+        <div class="mt-4">
+          <label for="textMaxDownloads" class="block text-sm font-medium mb-2">Maximum reads</label>
+          <div class="flex items-center gap-3">
+            <input id="textMaxDownloads" type="number" min="1" step="1" value="1"
+              class="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400" />
+            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+              <input id="textUnlimitedDownloads" type="checkbox" class="rounded" />
+              Unlimited until expiry
+            </label>
+          </div>
+        </div>
+        <button id="shareTextBtn" class="mt-4 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-700 dark:bg-blue-500 dark:hover:bg-blue-400 text-white font-semibold transition">
+          Share Text & Generate OTP
+        </button>
+        <p id="textShareError" class="hidden mt-3 text-sm text-red-600 dark:text-red-400 text-center"></p>
+        <div id="textShareResult" class="hidden mt-5 pt-5 border-t border-slate-200 dark:border-slate-800 text-center">
+          <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Your 6-Digit OTP</p>
+          <div id="textOtpDisplay" class="text-4xl font-mono font-bold tracking-[0.25em] text-blue-600 dark:text-blue-400 my-2 select-all"></div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Expires in 10 minutes · <span id="textLimitSummary">1 read allowed</span></p>
+        </div>
+      </section>
+
+      <!-- BOX 3: RECEIVE FILES OR TEXT -->
+      <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="text-xs font-semibold tracking-widest text-slate-400">03</span>
+          <h3 class="text-lg font-semibold">Receive files or text</h3>
+        </div>
+
+        <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+          Enter the six-digit code to download a file or read the message.
+        </p>
+
+        <input
+          id="otpInput"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="123456"
+          class="w-full text-center text-3xl font-mono tracking-[0.35em] py-4 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-400"
+        />
+
+        <button id="checkBtn" class="mt-4 w-full py-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-semibold transition">
+          Check OTP
+        </button>
+
+        <p id="receiveError" class="hidden mt-3 text-sm text-red-600 dark:text-red-400 text-center"></p>
+
+        <!-- File Info & Download Card -->
+        <div id="fileInfoCard" class="hidden mt-5 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-3 mb-2">
+            <div id="receiveFileIcon" class="text-3xl">📄</div>
+            <div class="min-w-0 flex-1">
+              <p id="receiveFileName" class="font-semibold text-sm truncate"></p>
+              <p id="receiveFileSize" class="text-xs text-slate-500 dark:text-slate-400"></p>
+              <p id="receiveDownloadsRemaining" class="text-xs text-slate-500 dark:text-slate-400"></p>
+            </div>
+          </div>
+
+          <!-- List of individual files if multiple -->
+          <ul id="receiveManifestList" class="hidden mt-3 pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1 max-h-32 overflow-y-auto text-xs text-slate-600 dark:text-slate-300"></ul>
+
+          <textarea id="receiveTextContent" readonly rows="7" class="hidden mt-3 w-full resize-y rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-sm"></textarea>
+          <button id="viewTextBtn" class="hidden mt-4 w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">
+            Read Message
+          </button>
+          <button id="downloadBtn" class="mt-4 w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition">
+            Download Now
+          </button>
+        </div>
+
+        <p id="downloadSuccess" class="hidden mt-4 text-sm text-emerald-600 dark:text-emerald-400 text-center font-medium">
+          Downloaded! All files have been permanently deleted from the server.
+        </p>
+      </section>
+
+    </div>
+
+    <section aria-labelledby="privacyHeading" class="mt-6 sm:mt-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8">
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-6">
+        <div>
+          <p class="text-xs font-semibold tracking-widest text-slate-400 mb-2">A LITTLE MORE PEACE OF MIND</p>
+          <h3 id="privacyHeading" class="text-xl font-semibold">Privacy, without the fuss.</h3>
+        </div>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Built for quick, intentional sharing.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div>
+          <p class="text-sm font-semibold">No account needed</p>
+          <p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">Share with a one-time code—no profile or sign-up flow.</p>
+        </div>
+        <div>
+          <p class="text-sm font-semibold">Encrypted file storage</p>
+          <p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">Files are encrypted for storage with a key derived from the transfer code.</p>
+        </div>
+        <div>
+          <p class="text-sm font-semibold">Short-lived transfers</p>
+          <p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">Transfers expire after 10 minutes or when the sender-set download limit is reached.</p>
+        </div>
+      </div>
+      <p class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        Privacy note: encryption and decryption happen on the server, so this is not end-to-end encryption. Only share files you’re comfortable transferring through this service, and send the code only to the intended recipient.
+      </p>
+    </section>
+
+    <section aria-labelledby="supportHeading" class="mt-6 sm:mt-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+      <div>
+        <p class="text-xs font-semibold tracking-widest text-slate-400 mb-2">SUPPORT THE PROJECT</p>
+        <h3 id="supportHeading" class="text-xl font-semibold">Enjoying OTPShare?</h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Support Gopal Bhojane via UPI: <span class="font-mono text-slate-700 dark:text-slate-300">bhojanegopal104@okaxis</span></p>
+      </div>
+      <a href="upi://pay?pa=bhojanegopal104%40okaxis&amp;pn=Gopal%20Bhojane&amp;cu=INR"
+        class="inline-flex justify-center rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition">
+        Support via UPI
+      </a>
+    </section>
+  </main>
+
+  <footer class="text-center px-4 py-7 text-xs text-slate-500 dark:text-slate-400">
+    <p>OTPShare · Simple, expiring file & text sharing</p>
+    <p class="mt-1">Designed &amp; built by <span class="font-medium text-slate-700 dark:text-slate-300">Gopal Bhojane</span></p>
+  </footer>
+
+  <script>
+    const API_BASE = ["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? "http://127.0.0.1:8000"
+      : "https://otpshare-api.onrender.com";
+    const MAX_BYTES = 50 * 1024 * 1024;
+
+    // --- Theme Toggle ---
+    const themeToggle = document.getElementById("themeToggle");
+    const html = document.documentElement;
+    themeToggle.addEventListener("click", () => {
+      html.classList.toggle("dark");
+      const isDark = html.classList.contains("dark");
+      themeToggle.textContent = isDark ? "☀️ Light" : "🌙 Dark";
+      themeToggle.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+    });
+
+    // --- Helpers ---
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function getMaxDownloads(inputId, unlimitedId) {
+      if (document.getElementById(unlimitedId).checked) return 0;
+      const value = document.getElementById(inputId).value.trim();
+      const count = Number(value);
+      if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(count)) {
+        throw new Error("Enter a whole download limit of 1 or more, or choose unlimited.");
+      }
+      return count;
+    }
+
+    function formatDownloadLimit(limit, action = "downloads") {
+      return limit === 0 ? `Unlimited ${action}` : `${limit} ${limit === 1 ? action.replace(/s$/, "") : action} allowed`;
+    }
+
+    function getFileIcon(filename = "", type = "") {
+      const ext = filename.split(".").pop().toLowerCase();
+      if (type.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "webp"].includes(ext)) return "🖼️";
+      if (ext === "pdf" || type === "application/pdf") return "📕";
+      if (["doc", "docx"].includes(ext)) return "📘";
+      if (["ppt", "pptx"].includes(ext)) return "📙";
+      if (["xls", "xlsx", "csv"].includes(ext)) return "📗";
+      if (["zip", "rar", "7z", "tar"].includes(ext)) return "🗜️";
+      if (type.startsWith("video/") || ["mp4", "mkv", "mov", "avi"].includes(ext)) return "🎬";
+      return "📄";
+    }
+
+    // --- SEND FILES LOGIC ---
+    const fileInput = document.getElementById("fileInput");
+    const dropZone = document.getElementById("dropZone");
+    const fileListContainer = document.getElementById("fileListContainer");
+    const totalSizeBadge = document.getElementById("totalSizeBadge");
+    const clearFilesBtn = document.getElementById("clearFilesBtn");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const uploadError = document.getElementById("uploadError");
+    const uploadResult = document.getElementById("uploadResult");
+    const otpDisplay = document.getElementById("otpDisplay");
+    const countdownTimer = document.getElementById("countdownTimer");
+    const qrContainer = document.getElementById("qrcode");
+    const fileMaxDownloads = document.getElementById("fileMaxDownloads");
+    const fileUnlimitedDownloads = document.getElementById("fileUnlimitedDownloads");
+    const fileLimitSummary = document.getElementById("fileLimitSummary");
+
+    fileUnlimitedDownloads.addEventListener("change", () => {
+      fileMaxDownloads.disabled = fileUnlimitedDownloads.checked;
+    });
+
+    let selectedFiles = [];
+    let timerInterval = null;
+
+    function renderFileQueue() {
+      uploadError.classList.add("hidden");
+      uploadResult.classList.add("hidden");
+      fileListContainer.innerHTML = "";
+
+      if (selectedFiles.length === 0) {
+        fileListContainer.classList.add("hidden");
+        totalSizeBadge.classList.add("hidden");
+        clearFilesBtn.classList.add("hidden");
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = "Upload & Generate OTP";
+        return;
+      }
+
+      const totalBytes = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+      fileListContainer.classList.remove("hidden");
+      totalSizeBadge.classList.remove("hidden");
+      clearFilesBtn.classList.remove("hidden");
+
+      selectedFiles.forEach((file, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs";
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base">${getFileIcon(file.name, file.type)}</span>
+            <span class="truncate font-medium">${file.name}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-slate-500">${formatBytes(file.size)}</span>
+            <button type="button" data-idx="${idx}" class="remove-file text-slate-400 hover:text-red-500 font-bold px-1">✕</button>
+          </div>
+        `;
+        fileListContainer.appendChild(row);
+      });
+
+      document.querySelectorAll(".remove-file").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const i = Number(e.currentTarget.dataset.idx);
+          selectedFiles.splice(i, 1);
+          renderFileQueue();
+        });
+      });
+
+      totalSizeBadge.textContent = `${selectedFiles.length} file(s) • Total: ${formatBytes(totalBytes)} / 50 MB`;
+
+      if (totalBytes > MAX_BYTES) {
+        uploadError.textContent = "Combined file size exceeds 50MB! Remove some files.";
+        uploadError.classList.remove("hidden");
+        uploadBtn.disabled = true;
+      } else {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = selectedFiles.length > 1
+          ? `Upload ${selectedFiles.length} Files & Generate OTP`
+          : "Upload & Generate OTP";
+      }
+    }
+
+    function addFiles(fileList) {
+      const incoming = Array.from(fileList || []);
+      selectedFiles = selectedFiles.concat(incoming);
+      fileInput.value = "";
+      renderFileQueue();
+    }
+
+    fileInput.addEventListener("change", (e) => addFiles(e.target.files));
+    clearFilesBtn.addEventListener("click", () => {
+      selectedFiles = [];
+      renderFileQueue();
+    });
+
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("border-blue-500"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-blue-500"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-blue-500");
+      addFiles(e.dataTransfer.files);
+    });
+
+    function startCountdown(seconds) {
+      if (timerInterval) clearInterval(timerInterval);
+      let remaining = seconds;
+      const update = () => {
+        const m = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const s = String(remaining % 60).padStart(2, "0");
+        countdownTimer.textContent = `${m}:${s}`;
+        if (remaining <= 0) {
+          clearInterval(timerInterval);
+          countdownTimer.textContent = "Expired";
+        }
+        remaining--;
+      };
+      update();
+      timerInterval = setInterval(update, 1000);
+    }
+
+    uploadBtn.addEventListener("click", async () => {
+      if (selectedFiles.length === 0) return;
+      uploadError.classList.add("hidden");
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = "Encrypting & Uploading...";
+
+      const formData = new FormData();
+      selectedFiles.forEach((file) => formData.append("files", file));
+
+      try {
+        const maxDownloads = getMaxDownloads("fileMaxDownloads", "fileUnlimitedDownloads");
+        formData.append("max_downloads", String(maxDownloads));
+        const res = await fetch(`${API_BASE}/api/upload`, { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+
+        otpDisplay.textContent = data.otp;
+        fileLimitSummary.textContent = formatDownloadLimit(data.max_downloads);
+        qrContainer.innerHTML = "";
+        const shareUrl = `${window.location.origin}${window.location.pathname}?otp=${data.otp}`;
+        new QRCode(qrContainer, { text: shareUrl, width: 150, height: 150 });
+
+        uploadResult.classList.remove("hidden");
+        startCountdown(data.expires_in_seconds || 600);
+      } catch (err) {
+        uploadError.textContent = err.message || "Could not connect to server.";
+        uploadError.classList.remove("hidden");
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = selectedFiles.length > 1
+          ? `Upload ${selectedFiles.length} Files & Generate OTP`
+          : "Upload & Generate OTP";
+      }
+    });
+
+    const textInput = document.getElementById("textInput");
+    const shareTextBtn = document.getElementById("shareTextBtn");
+    const textShareError = document.getElementById("textShareError");
+    const textShareResult = document.getElementById("textShareResult");
+    const textOtpDisplay = document.getElementById("textOtpDisplay");
+    const textMaxDownloads = document.getElementById("textMaxDownloads");
+    const textUnlimitedDownloads = document.getElementById("textUnlimitedDownloads");
+    const textLimitSummary = document.getElementById("textLimitSummary");
+
+    textUnlimitedDownloads.addEventListener("change", () => {
+      textMaxDownloads.disabled = textUnlimitedDownloads.checked;
+    });
+
+    shareTextBtn.addEventListener("click", async () => {
+      const text = textInput.value;
+      textShareError.classList.add("hidden");
+      textShareResult.classList.add("hidden");
+
+      if (!text.trim()) {
+        textShareError.textContent = "Enter some text to share.";
+        textShareError.classList.remove("hidden");
+        return;
+      }
+      if (new TextEncoder().encode(text).length > MAX_BYTES) {
+        textShareError.textContent = "Text exceeds the 50MB limit.";
+        textShareError.classList.remove("hidden");
+        return;
+      }
+
+      shareTextBtn.disabled = true;
+      shareTextBtn.textContent = "Sharing Text...";
+      try {
+        const maxDownloads = getMaxDownloads("textMaxDownloads", "textUnlimitedDownloads");
+        const res = await fetch(`${API_BASE}/api/text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, max_downloads: maxDownloads }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not share text.");
+        textOtpDisplay.textContent = data.otp;
+        textLimitSummary.textContent = formatDownloadLimit(data.max_downloads, "reads");
+        textShareResult.classList.remove("hidden");
+      } catch (err) {
+        textShareError.textContent = err.message || "Could not connect to server.";
+        textShareError.classList.remove("hidden");
+      } finally {
+        shareTextBtn.disabled = false;
+        shareTextBtn.textContent = "Share Text & Generate OTP";
+      }
+    });
+
+    // --- RECEIVE FILES LOGIC ---
+    const otpInput = document.getElementById("otpInput");
+    const checkBtn = document.getElementById("checkBtn");
+    const receiveError = document.getElementById("receiveError");
+    const fileInfoCard = document.getElementById("fileInfoCard");
+    const receiveFileIcon = document.getElementById("receiveFileIcon");
+    const receiveFileName = document.getElementById("receiveFileName");
+    const receiveFileSize = document.getElementById("receiveFileSize");
+    const receiveDownloadsRemaining = document.getElementById("receiveDownloadsRemaining");
+    const receiveManifestList = document.getElementById("receiveManifestList");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const viewTextBtn = document.getElementById("viewTextBtn");
+    const receiveTextContent = document.getElementById("receiveTextContent");
+    const downloadSuccess = document.getElementById("downloadSuccess");
+
+    let activeOtp = null;
+    let activeTransferType = "file";
+
+    async function lookupOtp(otp) {
+      receiveError.classList.add("hidden");
+      fileInfoCard.classList.add("hidden");
+      downloadSuccess.classList.add("hidden");
+      receiveTextContent.classList.add("hidden");
+      viewTextBtn.classList.add("hidden");
+      viewTextBtn.disabled = false;
+      viewTextBtn.textContent = "Read Message";
+      downloadBtn.classList.remove("hidden");
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = "Download Now";
+      receiveTextContent.value = "";
+
+      if (!/^\d{6}$/.test(otp)) {
+        receiveError.textContent = "Please enter a valid 6-digit OTP.";
+        receiveError.classList.remove("hidden");
+        return;
+      }
+
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Searching...";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/info/${otp}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "File not found");
+
+        activeOtp = otp;
+        activeTransferType = data.transfer_type || "file";
+        receiveFileIcon.textContent = activeTransferType === "text"
+          ? "📋"
+          : data.file_count > 1 ? "🗜️" : getFileIcon(data.filename, data.content_type);
+        receiveFileName.textContent = data.filename;
+        receiveFileSize.textContent = activeTransferType === "text"
+          ? `${formatBytes(data.size)} of text`
+          : data.file_count > 1
+          ? `${data.file_count} files bundled • ${formatBytes(data.size)}`
+          : formatBytes(data.size);
+        const remaining = data.max_downloads === 0
+          ? null
+          : Math.max(0, data.max_downloads - data.download_count);
+        receiveDownloadsRemaining.textContent = remaining === null
+          ? `${data.download_count} retrieved · unlimited remaining`
+          : `${remaining} of ${data.max_downloads} downloads remaining`;
+
+        if (data.file_count > 1 && Array.isArray(data.files)) {
+          receiveManifestList.innerHTML = data.files
+            .map((f) => `<li class="flex justify-between gap-2"><span class="truncate">${getFileIcon(f.name, f.content_type)} ${f.name}</span><span class="shrink-0 text-slate-400">${formatBytes(f.size)}</span></li>`)
+            .join("");
+          receiveManifestList.classList.remove("hidden");
+        } else {
+          receiveManifestList.classList.add("hidden");
+        }
+        if (activeTransferType === "text") {
+          downloadBtn.classList.add("hidden");
+          viewTextBtn.classList.remove("hidden");
+        }
+
+        fileInfoCard.classList.remove("hidden");
+      } catch (err) {
+        receiveError.textContent = err.message || "Could not fetch file info.";
+        receiveError.classList.remove("hidden");
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = "Check OTP";
+      }
+    }
+
+    checkBtn.addEventListener("click", () => lookupOtp(otpInput.value.trim()));
+    otpInput.addEventListener("input", () => {
+      otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+    });
+
+    viewTextBtn.addEventListener("click", async () => {
+      if (!activeOtp || activeTransferType !== "text") return;
+      let limitReached = false;
+      viewTextBtn.disabled = true;
+      viewTextBtn.textContent = "Loading Message...";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/text/${activeOtp}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not retrieve message.");
+        receiveTextContent.value = data.text;
+        receiveTextContent.classList.remove("hidden");
+        const remaining = data.downloads_remaining;
+        limitReached = remaining === 0;
+        receiveDownloadsRemaining.textContent = remaining === null
+          ? "Unlimited reads remaining"
+          : `${remaining} of ${data.max_downloads} reads remaining`;
+        viewTextBtn.textContent = limitReached ? "Read limit reached" : "Read again";
+        downloadSuccess.classList.remove("hidden");
+        downloadSuccess.textContent = limitReached
+          ? "Message received. The sender's read limit has been reached."
+          : remaining === null
+          ? "Message received. It can be read again until expiry."
+          : `Message received. ${remaining} read(s) remaining.`;
+        if (limitReached) {
+          otpInput.value = "";
+          activeOtp = null;
+        }
+      } catch (err) {
+        receiveError.textContent = err.message || "Could not retrieve message.";
+        receiveError.classList.remove("hidden");
+        viewTextBtn.textContent = "Read Message";
+      } finally {
+        viewTextBtn.disabled = limitReached;
+      }
+    });
+
+    downloadBtn.addEventListener("click", async () => {
+      if (!activeOtp) return;
+      downloadBtn.disabled = true;
+      downloadBtn.textContent = "Decrypting & Downloading...";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/download/${activeOtp}`);
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "Download failed");
+        }
+
+        const blob = await res.blob();
+        const filename = res.headers.get("X-File-Name") || receiveFileName.textContent || "download";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        const remaining = res.headers.get("X-Downloads-Remaining");
+        const limitReached = remaining === "0";
+        receiveDownloadsRemaining.textContent = remaining === "unlimited"
+          ? "Unlimited downloads remaining"
+          : remaining === null
+          ? "Download completed."
+          : `${remaining} downloads remaining`;
+        downloadSuccess.classList.remove("hidden");
+        downloadSuccess.textContent = limitReached
+          ? "Download complete. The sender's download limit has been reached."
+          : remaining === "unlimited"
+          ? "Download complete. It can be downloaded again until expiry."
+          : `Download complete. ${remaining || ""} download(s) remaining.`;
+        if (limitReached) {
+          fileInfoCard.classList.add("hidden");
+          otpInput.value = "";
+          activeOtp = null;
+        } else {
+          downloadBtn.textContent = "Download Again";
+        }
+      } catch (err) {
+        receiveError.textContent = err.message;
+        receiveError.classList.remove("hidden");
+      } finally {
+        downloadBtn.disabled = false;
+        if (!activeOtp) downloadBtn.textContent = "Download Now";
+      }
+    });
+
+    // Auto-fill & lookup if opened via QR Code (?otp=123456)
+    const params = new URLSearchParams(window.location.search);
+    const qrOtp = params.get("otp");
+    if (qrOtp && /^\d{6}$/.test(qrOtp)) {
+      otpInput.value = qrOtp;
+      lookupOtp(qrOtp);
+    }
+  </script>
+</body>
+</html>
